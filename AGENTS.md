@@ -37,7 +37,7 @@ This library renders help and checks usage guides against native clap command de
 - `<cli> skill install <dir>` uses Git at invocation time to install the configured branch's skill directory and companion files under `<dir>/<cli>`. Create missing parents, reject an existing destination, and print `installed: <path>` on success in both modes. Include the installer route and its argument in downstream skill coverage.
 - `skill_omissions` checks the `SKILL.md` a CLI's tests read from its repository.
 - Register `completion <shell>` by default unless `HelpOptions::disable_completion` is set. Reuse a manually registered built-in completion command and reject consumer-defined name or alias collisions when automatic registration is enabled. Use upstream shell names and generators. Generate from a private clone of the full command tree and return output errors.
-- Code changes affecting runtime results require corresponding behavioral test changes and at least 90% line coverage; `scripts/` is excluded. Retain tests for real parser help routes and write failures.
+- For executable behavior changes, add or update meaningful behavioral tests and apply the coverage scope and metrics in the `programming` skill. Retain tests for real parser help routes and write failures.
 - Never publish releases, tags, packages, or production deployments without explicit user authorization.
 
 ## Source provenance
