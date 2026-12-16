@@ -271,15 +271,20 @@ fn command_path(command: &Command) -> &str {
     command.get_bin_name().unwrap_or(command.get_name())
 }
 
+/// Whether `child` is the `help` subcommand clap generated under `parent`. clap
+/// distinguishes it by the parent's setting (Command::_propagate_global_args),
+/// because a command with its own `help` subcommand must disable the generated one.
+fn is_generated_help(parent: &Command, child: &Command) -> bool {
+    child.get_name() == "help" && !parent.is_disable_help_subcommand_set()
+}
+
 fn visible(command: &Command, hide_generated: bool, has_skill: bool) -> Vec<&Command> {
     let mut children: Vec<_> = command
         .get_subcommands()
         .filter(|c| {
-            // clap itself distinguishes generated help by the parent's setting
-            // (Command::_propagate_global_args). Its cloned completion subtree is
+            // The generated help subtree clones the tree for completion; it is
             // not another set of executable domain commands.
-            let generated_help =
-                c.get_name() == "help" && !command.is_disable_help_subcommand_set();
+            let generated_help = is_generated_help(command, c);
             let generated_skill = has_skill && c.get_name() == SKILL_COMMAND;
             !c.is_hide_set()
                 && !generated_help

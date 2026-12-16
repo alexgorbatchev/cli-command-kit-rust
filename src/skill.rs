@@ -140,10 +140,17 @@ fn mentions(text: &str, word: &str) -> bool {
     })
 }
 
-/// Check a skill against clap's built interface, including generated commands,
-/// inherited flags, parser types, defaults, argument labels, and environment.
+/// Check a skill against clap's built interface, including inherited flags,
+/// parser types, defaults, argument labels, and environment.
 /// A CLI's tests pass the `SKILL.md` read from its repository, the file the
 /// skill command sends agents to install.
+///
+/// Generated commands need only their entry points: the root `help` path, the
+/// built-in `completion` path without its shell argument, and the `skill`
+/// routes with their arguments. The subcommands beneath the root `help`, and
+/// every `help` subcommand clap generates under another command, need no
+/// mention. Generated `--help` and `--version` flags are one flag each however
+/// many commands accept them.
 pub fn skill_omissions(root: &Command, options: &HelpOptions, text: &str) -> Vec<String> {
     let mut root = root.clone();
     // A consumer may check either a bare tree or an already configured tree.
@@ -162,11 +169,17 @@ pub fn skill_omissions(root: &Command, options: &HelpOptions, text: &str) -> Vec
         missing.insert(error.to_string());
     }
     root.build();
-    visit(&root, options, text, &mut missing);
+    visit(&root, true, options, text, &mut missing);
     missing.into_iter().collect()
 }
 
-fn visit(command: &Command, options: &HelpOptions, text: &str, missing: &mut BTreeSet<String>) {
+fn visit(
+    command: &Command,
+    is_root: bool,
+    options: &HelpOptions,
+    text: &str,
+    missing: &mut BTreeSet<String>,
+) {
     let path = command_path(command);
     if !mentions(text, path) {
         missing.insert(format!("command {path}"));
@@ -210,9 +223,12 @@ fn visit(command: &Command, options: &HelpOptions, text: &str, missing: &mut BTr
             ));
         }
     }
-    for spec in argument_specs(command, &info, help) {
-        if !text.contains(&spec.name) {
-            missing.insert(format!("argument {} of {path}", spec.name));
+    // The built-in completion command's shell names come from clap_complete.
+    if !completion::is_builtin(command) {
+        for spec in argument_specs(command, &info, help) {
+            if !text.contains(&spec.name) {
+                missing.insert(format!("argument {} of {path}", spec.name));
+            }
         }
     }
     for spec in environment_specs(command, &info) {
@@ -221,6 +237,14 @@ fn visit(command: &Command, options: &HelpOptions, text: &str, missing: &mut BTr
         }
     }
     for child in command.get_subcommands().filter(|c| !c.is_hide_set()) {
-        visit(child, options, text, missing);
+        if is_generated_help(command, child) {
+            // Only the root's generated help is an entry point worth naming.
+            let help_path = command_path(child);
+            if is_root && !mentions(text, help_path) {
+                missing.insert(format!("command {help_path}"));
+            }
+            continue;
+        }
+        visit(child, false, options, text, missing);
     }
 }

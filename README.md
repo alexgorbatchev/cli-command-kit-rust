@@ -90,7 +90,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `notes skill` prints installation instructions offline. `notes skill install <dir>` uses Git on `PATH` to fetch the configured branch and installs the skill folder, including companion files, into `<dir>/notes`. It creates missing parent directories, refuses an existing `notes` entry, and prints `installed: <path>` in either output mode.
 
-Keep the skill complete with a test that reads it from the repository. `skill_omissions` lists every command, flag, shorthand, type, default, argument, and environment variable it does not mention; paths are relative to the package root:
+Keep the skill complete with a test that reads it from the repository. `skill_omissions` lists every command, flag, shorthand, type, default, argument, and environment variable it does not mention; paths are relative to the package root. Generated commands need only their entry points: `notes help`, `notes completion`, and the `skill` routes. The commands beneath `notes help`, the `help` subcommand clap generates under any other command, and the shell argument of the built-in completion command need no mention. The generated `--help` and `--version` flags count once each, however many commands accept them. This text covers every generated command and flag of a CLI with a version and a skill source:
+
+```text
+notes help
+notes completion <shell>
+notes skill
+notes skill install <dir>
+-h, --help bool
+-V, --version bool
+```
+
+The test:
 
 ```rust
 use cli_command_kit::{skill_omissions, HelpOptions, SkillSource};
@@ -137,7 +148,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `render_help`, `render_usage` | Renders a root or descendant selected by canonical names or aliases; unknown paths return an error. |
 | `write_skill` | Prints offline instructions for `skill` or installs the skill for `skill install <dir>`; returns whether it handled the command. |
 | `SkillSource` | Names the GitHub `owner/repo` and branch that publish the skill; `SkillSource::new` rejects a malformed repository or branch. |
-| `skill_omissions` | Lists missing commands, flags, shorthands, types, defaults, arguments, and environment variables in sorted order. |
+| `skill_omissions` | Lists missing commands, flags, shorthands, types, defaults, arguments, and environment variables in sorted order; generated commands need only their entry points. |
 | `Mode` | Selects human or agent rendering. |
 | `HelpOptions`, `TechCatalog`, `TechInfo` | Supplies formatting, command metadata, examples, and the optional skill source. |
 | `display_path`, `fold_home` | Folds a home-directory prefix on complete path-segment boundaries for display. |

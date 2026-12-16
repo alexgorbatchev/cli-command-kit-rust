@@ -59,8 +59,9 @@ fn completion_validates_shell_names_and_uses_native_help() {
         omissions.contains(&"command work-notes completion".into()),
         "{omissions:?}"
     );
+    // The shell names come from the completion generators, not the CLI.
     assert!(
-        omissions.contains(&"argument <shell> of work-notes completion".into()),
+        !omissions.iter().any(|item| item.contains("<shell>")),
         "{omissions:?}"
     );
 }

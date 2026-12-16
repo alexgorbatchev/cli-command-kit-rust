@@ -414,3 +414,84 @@ fn skill_omissions_include_the_generated_skill_command() {
         "{configured:?}"
     );
 }
+
+/// A user-defined tree with a version flag, a nested group, and a flag default,
+/// so clap generates `help` subcommands at the root and under the group.
+fn versioned_root() -> Command {
+    Command::new("app").version("1.0.0").subcommand(
+        Command::new("doc").about("Documents").subcommand(
+            Command::new("list")
+                .about("List documents")
+                .arg(Arg::new("filter").long("filter").default_value("all")),
+        ),
+    )
+}
+
+/// The text that covers every generated command: the root `help` path, the
+/// `completion` path, the `skill` routes, and the generated flags once.
+const GENERATED_MINIMUM: &str = "app help\n\
+    app completion\n\
+    app skill\n\
+    app skill install <dir>\n\
+    -h, --help bool\n\
+    -V, --version bool\n";
+
+#[test]
+fn skill_omissions_need_only_the_root_paths_of_generated_commands() {
+    let text = format!("app\napp doc\napp doc list\n--filter string all\n{GENERATED_MINIMUM}");
+    assert_eq!(
+        skill_omissions(&versioned_root(), &options(), &text),
+        Vec::<String>::new()
+    );
+    for (line, omissions) in [
+        ("app help\n", &["command app help"][..]),
+        ("app completion\n", &["command app completion"]),
+        (
+            "app skill install <dir>\n",
+            &[
+                "argument <dir> of app skill install",
+                "command app skill install",
+            ],
+        ),
+        (
+            "-V, --version bool\n",
+            &["flag --version", "flag -V, the shorthand of --version"],
+        ),
+    ] {
+        assert_eq!(
+            skill_omissions(&versioned_root(), &options(), &text.replace(line, "")),
+            omissions,
+            "without {line:?}"
+        );
+    }
+}
+
+#[test]
+fn skill_omissions_still_require_every_user_defined_command() {
+    let text = format!("app\napp doc\n--filter string all\n{GENERATED_MINIMUM}");
+    assert_eq!(
+        skill_omissions(&versioned_root(), &options(), &text),
+        vec!["command app doc list".to_owned()]
+    );
+
+    // A CLI's own completion group keeps its shell commands, while the help
+    // subcommand clap generates beneath it needs no mention.
+    let custom = versioned_root().subcommand(
+        Command::new("completion")
+            .about("Generate shell completion scripts")
+            .subcommand(Command::new("bash").about("Generate bash completion")),
+    );
+    let options = HelpOptions {
+        disable_completion: true,
+        ..options()
+    };
+    let text = format!("app\napp doc\napp doc list\n--filter string all\n{GENERATED_MINIMUM}");
+    assert_eq!(
+        skill_omissions(&custom, &options, &text),
+        vec!["command app completion bash".to_owned()]
+    );
+    assert_eq!(
+        skill_omissions(&custom, &options, &format!("{text}app completion bash\n")),
+        Vec::<String>::new()
+    );
+}
